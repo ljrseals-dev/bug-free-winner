@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seals Agent Desktop</title><style>
+:root{--bg:radial-gradient(at 20% 0,#31406e,#0c101c 60%);--card:#ffffff12;--line:#ffffff24;--ink:#eef1f8;--mute:#a8b0c6;--acc:#f0b650;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg) fixed;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;padding:24px}
+main{max-width:980px;margin:auto}header{display:flex;justify-content:space-between;color:var(--mute)}h1{font-size:18px;color:var(--ink);margin:0}
+nav{display:flex;gap:22px;flex-wrap:wrap;margin:28px 0}nav button{background:none;border:0;padding:0;display:grid;justify-items:center;gap:8px;width:86px}
+nav b{width:68px;height:68px;border-radius:18px;display:grid;place-items:center;font-size:24px;color:#0c101c;background:linear-gradient(145deg,#ffe1a6,var(--acc));box-shadow:0 10px 24px #0008}
+nav [aria-pressed=true] b{outline:3px solid var(--ink)}section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;backdrop-filter:blur(18px)}
+button,input,select,textarea{font:inherit;color:var(--ink);border-radius:9px}button{cursor:pointer;border:1px solid var(--line);background:var(--card);padding:8px 16px}
+input,select,textarea{width:100%;background:#0006;border:1px solid var(--line);padding:9px;margin:4px 0 12px}option{color:#000}
+pre{background:#0008;border-radius:10px;padding:14px;white-space:pre-wrap;word-break:break-word;font-size:13px}:focus-visible{outline:2px solid var(--acc)}
+</style></head><body><main><header><h1>Seals Agent Desktop</h1><span id="status"></span></header><nav id="nav"></nav><section id="view" aria-live="polite"></section></main><script>
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S={task:{},facts:[],ledger:[]},cur='L',busy=false,form={goal:'',risk:'reasoning',budget:4096};
+const apps={L:['Brain-L',()=>`<label>Goal<textarea id="goal" rows="3">${esc(form.goal)}</textarea></label><label>Risk<select id="risk">${['reasoning','security','policy','cross_repo_refactor'].map(r=>`<option ${r===form.risk?'selected':''}>${r}</option>`).join('')}</select></label><label>Token budget<input id="budget" type="number" value="${form.budget}"></label><button data-a="generate">Ask local model</button>`],
+C:['Brain-C',()=>S.task.code?`<p>${esc(S.task.goal)} · gear ${S.task.gear} · ${S.task.state}</p><pre>${esc(S.task.code)}</pre><pre>${esc(S.task.note)}</pre>${S.task.state==='pending'?'<button data-a="approve">Approve and run</button> <button data-a="reject">Reject</button>':''}`:'<p>Nothing to review. Ask Brain-L first.</p>'],
+M:['Memory',()=>`<label>New fact<input id="text"></label><button data-a="fact">Add as candidate</button>${S.facts.map((f,i)=>`<p>${esc(f.text)} · ${f.status} ${f.status==='CANDIDATE'?`<button data-a="promote" data-i="${i}">Approve</button>`:''}</p>`).join('')}`],
+N:['Northstar',()=>`<p>Update marker status (read-only)</p><pre>${esc(S.northstar)}</pre>`],
+G:['Ledger',()=>`<p>${S.ok?'Chain verified.':'Chain broken. Actions are halted.'}</p><pre>${S.ledger.map(r=>esc(r.hash.slice(0,12)+'  '+r.event+'  '+r.detail.slice(0,40))).join('\n')||'No records yet.'}</pre>`]};
+function draw(){$('nav').innerHTML=Object.entries(apps).map(([k,a])=>`<button data-app="${k}" aria-pressed="${k===cur}"><b>${k}</b>${a[0]}</button>`).join('');
+$('status').textContent=busy?'Working…':S.sandbox?'Sandbox ready':'No sandbox: code will not run';$('view').innerHTML=apps[cur][1]()+(S.error?`<p role="alert">${esc(S.error)}</p>`:'')}
+document.onclick=async e=>{const b=e.target.closest('button');if(!b||busy)return;if(b.dataset.app){cur=b.dataset.app;S.error='';return draw()}
+const a=b.dataset.a,d={sha:S.task.sha,i:b.dataset.i,text:$('text')?.value};if(a==='generate'){form={goal:$('goal').value,risk:$('risk').value,budget:+$('budget').value};if(!form.goal.trim())return;Object.assign(d,form)}
+busy=true;draw();try{S=await(await fetch('/'+a,{method:'POST',headers:{'X-AgentOS':'1'},body:JSON.stringify(d)})).json();if(a==='generate'&&!S.error)cur='C'}catch(x){S.error=String(x)}busy=false;draw()};
+fetch('/state').then(r=>r.json()).then(s=>{S=s;draw()});
+</script></body></html>
